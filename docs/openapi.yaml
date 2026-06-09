@@ -1,0 +1,436 @@
+openapi: 3.0.3
+info:
+  title: Blog Platform API
+  version: "1.0.0"
+  description: >
+    RESTful blog platform API built with Laravel 12 and PHP 8.2+. All responses are JSON
+    served through API Resources. Authentication is Sanctum bearer tokens. All endpoints are
+    prefixed with /api/v1.
+servers:
+  - url: http://localhost:8000/api/v1
+    description: Local development
+
+tags:
+  - name: Auth
+  - name: Posts
+  - name: Comments
+  - name: Taxonomy
+  - name: Social
+  - name: Search
+  - name: Notifications
+  - name: Media
+  - name: Admin
+
+components:
+  securitySchemes:
+    sanctum:
+      type: http
+      scheme: bearer
+      description: "Send the token returned by /auth/login as: Authorization: Bearer {token}"
+  parameters:
+    Page:
+      name: page
+      in: query
+      schema: { type: integer, default: 1 }
+    Slug:
+      name: slug
+      in: path
+      required: true
+      schema: { type: string }
+  schemas:
+    Error:
+      type: object
+      properties:
+        message: { type: string }
+    ValidationError:
+      type: object
+      properties:
+        message: { type: string }
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items: { type: string }
+    User:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        email: { type: string, description: "Only present for self or admin." }
+        bio: { type: string, nullable: true }
+        avatar_url: { type: string, nullable: true }
+        roles:
+          type: array
+          items: { type: string }
+        created_at: { type: string, format: date-time }
+    Post:
+      type: object
+      properties:
+        id: { type: integer }
+        title: { type: string }
+        slug: { type: string }
+        body: { type: string }
+        status: { type: string, enum: [draft, published, archived] }
+        published_at: { type: string, format: date-time, nullable: true }
+        views: { type: integer }
+        cover_image_url: { type: string, nullable: true }
+        likes_count: { type: integer }
+        comments_count: { type: integer }
+        author: { $ref: '#/components/schemas/User' }
+        categories:
+          type: array
+          items: { $ref: '#/components/schemas/Category' }
+        tags:
+          type: array
+          items: { $ref: '#/components/schemas/Tag' }
+        highlighted_title:
+          type: string
+          description: "Search results only — matched term wrapped in <mark>."
+    Category:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        slug: { type: string }
+        post_count: { type: integer }
+    Tag:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        slug: { type: string }
+        post_count: { type: integer }
+    Comment:
+      type: object
+      properties:
+        id: { type: integer }
+        body: { type: string }
+        parent_id: { type: integer, nullable: true }
+        reply_count: { type: integer }
+        editable_until: { type: string, format: date-time }
+        author: { $ref: '#/components/schemas/User' }
+        created_at: { type: string, format: date-time }
+
+security:
+  - sanctum: []
+
+paths:
+  /auth/register:
+    post:
+      tags: [Auth]
+      summary: Register a new user (reader role). Sends email verification. No token returned.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email, password, password_confirmation]
+              properties:
+                name: { type: string }
+                email: { type: string, format: email }
+                password: { type: string, minLength: 8 }
+                password_confirmation: { type: string }
+      responses:
+        '201': { description: User resource (no token) }
+        '422': { description: Validation error, content: { application/json: { schema: { $ref: '#/components/schemas/ValidationError' } } } }
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Login. Returns a Sanctum token. Blocked (403) if email unverified. Rate limited 5/min/IP.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string }
+      responses:
+        '200': { description: "{ token, user }" }
+        '403': { description: Email not verified }
+        '422': { description: Invalid credentials }
+        '429': { description: Too many attempts (Retry-After header set) }
+  /auth/verify-email/{id}/{hash}:
+    get:
+      tags: [Auth]
+      summary: Signed email-verification link target.
+      security: []
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { name: hash, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Email verified }
+        '403': { description: Invalid or expired signature }
+  /auth/logout:
+    post:
+      tags: [Auth]
+      summary: Revoke the current token only.
+      responses: { '200': { description: Logged out } }
+  /auth/me:
+    get:
+      tags: [Auth]
+      summary: Authenticated user's resource.
+      responses: { '200': { description: User resource } }
+  /auth/profile:
+    put:
+      tags: [Auth]
+      summary: Update name, bio, avatar_url.
+      responses: { '200': { description: Updated user resource } }
+  /auth/password:
+    put:
+      tags: [Auth]
+      summary: Change password (requires current_password).
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [current_password, password, password_confirmation]
+              properties:
+                current_password: { type: string }
+                password: { type: string }
+                password_confirmation: { type: string }
+      responses:
+        '200': { description: Password changed }
+        '422': { description: Current password incorrect / validation }
+  /auth/avatar:
+    post:
+      tags: [Media]
+      summary: Upload avatar (jpeg/png, max 2MB). Generates a 300x300 thumbnail.
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties: { avatar: { type: string, format: binary } }
+      responses: { '200': { description: User resource with avatar_url } }
+
+  /posts:
+    get:
+      tags: [Posts]
+      summary: List published posts, paginated 10.
+      security: []
+      parameters:
+        - { name: category, in: query, schema: { type: string }, description: category slug }
+        - { name: tag, in: query, schema: { type: string }, description: tag slug }
+        - { name: sort, in: query, schema: { type: string, enum: [latest, oldest, most-viewed, most-liked], default: latest } }
+        - $ref: '#/components/parameters/Page'
+      responses: { '200': { description: Paginated post collection } }
+    post:
+      tags: [Posts]
+      summary: Create a post. Verified email required. Slug auto-generated with collision handling.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title, body]
+              properties:
+                title: { type: string }
+                body: { type: string, description: "Limited HTML whitelist; everything else stripped." }
+                status: { type: string, enum: [draft, published], default: draft }
+                category_ids: { type: array, items: { type: integer } }
+                tags: { type: array, items: { type: string } }
+      responses:
+        '201': { description: Post resource }
+        '401': { description: Unauthenticated }
+        '422': { description: Validation error }
+  /posts/trending:
+    get:
+      tags: [Posts]
+      summary: Cached top-10 most-liked posts. Falls back to DB on cache miss.
+      security: []
+      responses: { '200': { description: Post collection } }
+  /posts/{slug}:
+    parameters: [ { $ref: '#/components/parameters/Slug' } ]
+    get:
+      tags: [Posts]
+      summary: Single post. Increments views atomically. Eager-loads author/categories/tags/like count.
+      security: []
+      responses:
+        '200': { description: Post resource }
+        '404': { description: Not found }
+    put:
+      tags: [Posts]
+      summary: Update post. Owner (or editor) only.
+      responses: { '200': { description: Updated post }, '403': { description: Forbidden } }
+    delete:
+      tags: [Posts]
+      summary: Soft delete. Owner or admin only.
+      responses: { '200': { description: Deleted }, '403': { description: Forbidden } }
+  /posts/{slug}/restore:
+    patch:
+      tags: [Posts]
+      summary: Restore a soft-deleted post. Owner or admin only.
+      parameters: [ { $ref: '#/components/parameters/Slug' } ]
+      responses: { '200': { description: Restored post } }
+  /posts/{slug}/status:
+    patch:
+      tags: [Posts]
+      summary: "Transition status. Owner only. Allowed: draft->published, published->archived."
+      parameters: [ { $ref: '#/components/parameters/Slug' } ]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties: { status: { type: string, enum: [published, archived] } }
+      responses: { '200': { description: Updated post }, '422': { description: Illegal transition } }
+  /posts/{slug}/like:
+    post:
+      tags: [Posts]
+      summary: Toggle like (idempotent). Rate limited 10/min/user.
+      parameters: [ { $ref: '#/components/parameters/Slug' } ]
+      responses: { '200': { description: "{ liked: bool, likes_count: int }" } }
+  /posts/{slug}/cover:
+    parameters: [ { $ref: '#/components/parameters/Slug' } ]
+    post:
+      tags: [Media]
+      summary: Upload/replace cover image (jpeg/png, max 2MB). Owner only.
+      requestBody:
+        content:
+          multipart/form-data:
+            schema: { type: object, properties: { cover: { type: string, format: binary } } }
+      responses: { '200': { description: Post with cover_image_url } }
+    delete:
+      tags: [Media]
+      summary: Remove cover and delete the file from disk. Owner only.
+      responses: { '200': { description: Cover removed } }
+
+  /posts/{slug}/comments:
+    parameters: [ { $ref: '#/components/parameters/Slug' } ]
+    get:
+      tags: [Comments]
+      summary: Top-level comments, paginated, each with reply_count.
+      security: []
+      responses: { '200': { description: Comment collection } }
+    post:
+      tags: [Comments]
+      summary: Add a top-level comment (HTML stripped). Authenticated only.
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, required: [body], properties: { body: { type: string } } }
+      responses: { '201': { description: Comment resource } }
+  /posts/{slug}/comments/{id}/reply:
+    post:
+      tags: [Comments]
+      summary: Reply to a comment. Rejected (422) if the target is itself a reply.
+      parameters:
+        - { $ref: '#/components/parameters/Slug' }
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses: { '201': { description: Reply resource }, '422': { description: Target is already a reply } }
+  /comments/{id}:
+    parameters: [ { name: id, in: path, required: true, schema: { type: integer } } ]
+    put:
+      tags: [Comments]
+      summary: Edit own comment within 15 minutes of creation; 403 after the window.
+      responses: { '200': { description: Updated comment }, '403': { description: Edit window closed or not owner } }
+    delete:
+      tags: [Comments]
+      summary: Soft delete. Owner or admin. Cascades soft-delete to replies.
+      responses: { '200': { description: Deleted } }
+
+  /categories:
+    get:
+      tags: [Taxonomy]
+      summary: List categories with post_count.
+      security: []
+      responses: { '200': { description: Category collection } }
+    post:
+      tags: [Taxonomy]
+      summary: Create category. Admin only.
+      responses: { '201': { description: Category resource }, '403': { description: Forbidden } }
+  /categories/{slug}:
+    get:
+      tags: [Taxonomy]
+      summary: Posts in a category, paginated.
+      security: []
+      parameters: [ { $ref: '#/components/parameters/Slug' } ]
+      responses: { '200': { description: Post collection } }
+  /tags:
+    get:
+      tags: [Taxonomy]
+      summary: List tags with post_count.
+      security: []
+      responses: { '200': { description: Tag collection } }
+  /tags/{slug}:
+    get:
+      tags: [Taxonomy]
+      summary: Posts with a tag, paginated.
+      security: []
+      parameters: [ { $ref: '#/components/parameters/Slug' } ]
+      responses: { '200': { description: Post collection } }
+
+  /users/{id}/follow:
+    post:
+      tags: [Social]
+      summary: Toggle follow/unfollow. Cannot follow self (422). No duplicate rows.
+      parameters: [ { name: id, in: path, required: true, schema: { type: integer } } ]
+      responses: { '200': { description: "{ following: bool, followers_count: int }" }, '422': { description: Cannot follow yourself } }
+  /users/{id}/followers:
+    get:
+      tags: [Social]
+      summary: Paginated followers.
+      parameters: [ { name: id, in: path, required: true, schema: { type: integer } } ]
+      responses: { '200': { description: User collection } }
+  /users/{id}/following:
+    get:
+      tags: [Social]
+      summary: Paginated following.
+      parameters: [ { name: id, in: path, required: true, schema: { type: integer } } ]
+      responses: { '200': { description: User collection } }
+  /users/{id}:
+    delete:
+      tags: [Admin]
+      summary: Soft delete a user. Admin only.
+      parameters: [ { name: id, in: path, required: true, schema: { type: integer } } ]
+      responses: { '200': { description: Deleted }, '403': { description: Forbidden } }
+  /feed:
+    get:
+      tags: [Social]
+      summary: Published posts from followed authors, latest first, paginated.
+      responses: { '200': { description: Post collection } }
+
+  /search:
+    get:
+      tags: [Search]
+      summary: Search published posts (Scout DB driver). Adds highlighted_title. Cached 5 min.
+      security: []
+      parameters:
+        - { name: q, in: query, required: true, schema: { type: string } }
+        - $ref: '#/components/parameters/Page'
+      responses: { '200': { description: Post collection with highlighted_title } }
+
+  /notifications:
+    get:
+      tags: [Notifications]
+      summary: Paginated notifications, unread first.
+      responses: { '200': { description: Notification collection } }
+  /notifications/{id}/read:
+    patch:
+      tags: [Notifications]
+      summary: Mark one notification read.
+      parameters: [ { name: id, in: path, required: true, schema: { type: string } } ]
+      responses: { '200': { description: Marked read } }
+  /notifications/read-all:
+    patch:
+      tags: [Notifications]
+      summary: Mark all notifications read.
+      responses: { '200': { description: All marked read } }
+
+  /admin/dashboard:
+    get:
+      tags: [Admin]
+      summary: Aggregate stats (users, posts, comments, likes) in a single DB round-trip. Admin only.
+      responses:
+        '200': { description: "{ data: { users, posts, comments, likes } }" }
+        '401': { description: Unauthenticated }
+        '403': { description: Not an admin }

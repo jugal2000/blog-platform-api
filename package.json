@@ -1,0 +1,13 @@
+{
+  "name": "blog-platform-api",
+  "private": true,
+  "description": "Convenience scripts for local verification of the Laravel Blog Platform API.",
+  "scripts": {
+    "lint": "find app routes -name '*.php' -print0 | xargs -0 -n1 -P4 php -l",
+    "style": "php artisan pint --test",
+    "style:fix": "php artisan pint",
+    "migrate": "php artisan migrate:fresh --seed --env=testing",
+    "phpunit": "php artisan test",
+    "test:all": "npm run lint && npm run style && npm run migrate && npm run phpunit"
+  }
+}

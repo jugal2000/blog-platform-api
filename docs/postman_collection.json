@@ -1,0 +1,121 @@
+{
+  "info": {
+    "name": "Blog Platform API (v1)",
+    "description": "Laravel 12 Blog Platform API. Set {{base_url}} and {{token}} collection variables. The login request auto-saves the returned token to {{token}}.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url", "value": "http://localhost:8000/api/v1" },
+    { "key": "token", "value": "" },
+    { "key": "slug", "value": "" }
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [ { "key": "token", "value": "{{token}}", "type": "string" } ]
+  },
+  "item": [
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Register",
+          "request": {
+            "method": "POST",
+            "header": [ { "key": "Accept", "value": "application/json" } ],
+            "url": "{{base_url}}/auth/register",
+            "body": { "mode": "raw", "options": { "raw": { "language": "json" } }, "raw": "{\n  \"name\": \"Jane Reader\",\n  \"email\": \"jane@blog.test\",\n  \"password\": \"password\",\n  \"password_confirmation\": \"password\"\n}" }
+          }
+        },
+        {
+          "name": "Login",
+          "event": [
+            {
+              "listen": "test",
+              "script": { "type": "text/javascript", "exec": [
+                "const json = pm.response.json();",
+                "if (json.token) { pm.collectionVariables.set('token', json.token); }"
+              ] }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [ { "key": "Accept", "value": "application/json" } ],
+            "url": "{{base_url}}/auth/login",
+            "body": { "mode": "raw", "options": { "raw": { "language": "json" } }, "raw": "{\n  \"email\": \"reader@blog.test\",\n  \"password\": \"password\"\n}" }
+          }
+        },
+        { "name": "Me", "request": { "method": "GET", "header": [ { "key": "Accept", "value": "application/json" } ], "url": "{{base_url}}/auth/me" } },
+        { "name": "Update Profile", "request": { "method": "PUT", "header": [ { "key": "Accept", "value": "application/json" } ], "url": "{{base_url}}/auth/profile", "body": { "mode": "raw", "options": { "raw": { "language": "json" } }, "raw": "{\n  \"name\": \"Updated Name\",\n  \"bio\": \"Hello world\"\n}" } } },
+        { "name": "Change Password", "request": { "method": "PUT", "header": [ { "key": "Accept", "value": "application/json" } ], "url": "{{base_url}}/auth/password", "body": { "mode": "raw", "options": { "raw": { "language": "json" } }, "raw": "{\n  \"current_password\": \"password\",\n  \"password\": \"newpassword\",\n  \"password_confirmation\": \"newpassword\"\n}" } } },
+        { "name": "Upload Avatar", "request": { "method": "POST", "header": [ { "key": "Accept", "value": "application/json" } ], "url": "{{base_url}}/auth/avatar", "body": { "mode": "formdata", "formdata": [ { "key": "avatar", "type": "file", "src": [] } ] } } },
+        { "name": "Logout", "request": { "method": "POST", "header": [ { "key": "Accept", "value": "application/json" } ], "url": "{{base_url}}/auth/logout" } }
+      ]
+    },
+    {
+      "name": "Posts",
+      "item": [
+        { "name": "List (filter + sort)", "request": { "method": "GET", "header": [ { "key": "Accept", "value": "application/json" } ], "url": { "raw": "{{base_url}}/posts?sort=latest&page=1", "host": [ "{{base_url}}" ], "path": [ "posts" ], "query": [ { "key": "sort", "value": "latest" }, { "key": "category", "value": "", "disabled": true }, { "key": "tag", "value": "", "disabled": true }, { "key": "page", "value": "1" } ] } } },
+        { "name": "Trending", "request": { "method": "GET", "header": [ { "key": "Accept", "value": "application/json" } ], "url": "{{base_url}}/posts/trending" } },
+        { "name": "Show", "request": { "method": "GET", "header": [ { "key": "Accept", "value": "application/json" } ], "url": "{{base_url}}/posts/{{slug}}" } },
+        { "name": "Create", "request": { "method": "POST", "header": [ { "key": "Accept", "value": "application/json" } ], "url": "{{base_url}}/posts", "body": { "mode": "raw", "options": { "raw": { "language": "json" } }, "raw": "{\n  \"title\": \"My First Post\",\n  \"body\": \"<p>Hello <strong>world</strong></p>\",\n  \"status\": \"published\",\n  \"tags\": [\"laravel\", \"php\"]\n}" } } },
+        { "name": "Update", "request": { "method": "PUT", "header": [ { "key": "Accept", "value": "application/json" } ], "url": "{{base_url}}/posts/{{slug}}", "body": { "mode": "raw", "options": { "raw": { "language": "json" } }, "raw": "{\n  \"title\": \"Updated Title\",\n  \"body\": \"<p>Updated body</p>\"\n}" } } },
+        { "name": "Update Status", "request": { "method": "PATCH", "header": [ { "key": "Accept", "value": "application/json" } ], "url": "{{base_url}}/posts/{{slug}}/status", "body": { "mode": "raw", "options": { "raw": { "language": "json" } }, "raw": "{\n  \"status\": \"archived\"\n}" } } },
+        { "name": "Delete", "request": { "method": "DELETE", "header": [ { "key": "Accept", "value": "application/json" } ], "url": "{{base_url}}/posts/{{slug}}" } },
+        { "name": "Restore", "request": { "method": "PATCH", "header": [ { "key": "Accept", "value": "application/json" } ], "url": "{{base_url}}/posts/{{slug}}/restore" } },
+        { "name": "Toggle Like", "request": { "method": "POST", "header": [ { "key": "Accept", "value": "application/json" } ], "url": "{{base_url}}/posts/{{slug}}/like" } },
+        { "name": "Upload Cover", "request": { "method": "POST", "header": [ { "key": "Accept", "value": "application/json" } ], "url": "{{base_url}}/posts/{{slug}}/cover", "body": { "mode": "formdata", "formdata": [ { "key": "cover", "type": "file", "src": [] } ] } } },
+        { "name": "Delete Cover", "request": { "method": "DELETE", "header": [ { "key": "Accept", "value": "application/json" } ], "url": "{{base_url}}/posts/{{slug}}/cover" } }
+      ]
+    },
+    {
+      "name": "Comments",
+      "item": [
+        { "name": "List (top-level)", "request": { "method": "GET", "header": [ { "key": "Accept", "value": "application/json" } ], "url": "{{base_url}}/posts/{{slug}}/comments" } },
+        { "name": "Create", "request": { "method": "POST", "header": [ { "key": "Accept", "value": "application/json" } ], "url": "{{base_url}}/posts/{{slug}}/comments", "body": { "mode": "raw", "options": { "raw": { "language": "json" } }, "raw": "{\n  \"body\": \"Great post!\"\n}" } } },
+        { "name": "Reply", "request": { "method": "POST", "header": [ { "key": "Accept", "value": "application/json" } ], "url": "{{base_url}}/posts/{{slug}}/comments/1/reply", "body": { "mode": "raw", "options": { "raw": { "language": "json" } }, "raw": "{\n  \"body\": \"I agree!\"\n}" } } },
+        { "name": "Update", "request": { "method": "PUT", "header": [ { "key": "Accept", "value": "application/json" } ], "url": "{{base_url}}/comments/1", "body": { "mode": "raw", "options": { "raw": { "language": "json" } }, "raw": "{\n  \"body\": \"Edited within 15 minutes\"\n}" } } },
+        { "name": "Delete", "request": { "method": "DELETE", "header": [ { "key": "Accept", "value": "application/json" } ], "url": "{{base_url}}/comments/1" } }
+      ]
+    },
+    {
+      "name": "Taxonomy",
+      "item": [
+        { "name": "List Categories", "request": { "method": "GET", "header": [ { "key": "Accept", "value": "application/json" } ], "url": "{{base_url}}/categories" } },
+        { "name": "Create Category (admin)", "request": { "method": "POST", "header": [ { "key": "Accept", "value": "application/json" } ], "url": "{{base_url}}/categories", "body": { "mode": "raw", "options": { "raw": { "language": "json" } }, "raw": "{\n  \"name\": \"Tutorials\"\n}" } } },
+        { "name": "Category Posts", "request": { "method": "GET", "header": [ { "key": "Accept", "value": "application/json" } ], "url": "{{base_url}}/categories/tutorials" } },
+        { "name": "List Tags", "request": { "method": "GET", "header": [ { "key": "Accept", "value": "application/json" } ], "url": "{{base_url}}/tags" } },
+        { "name": "Tag Posts", "request": { "method": "GET", "header": [ { "key": "Accept", "value": "application/json" } ], "url": "{{base_url}}/tags/laravel" } }
+      ]
+    },
+    {
+      "name": "Social",
+      "item": [
+        { "name": "Toggle Follow", "request": { "method": "POST", "header": [ { "key": "Accept", "value": "application/json" } ], "url": "{{base_url}}/users/2/follow" } },
+        { "name": "Followers", "request": { "method": "GET", "header": [ { "key": "Accept", "value": "application/json" } ], "url": "{{base_url}}/users/2/followers" } },
+        { "name": "Following", "request": { "method": "GET", "header": [ { "key": "Accept", "value": "application/json" } ], "url": "{{base_url}}/users/2/following" } },
+        { "name": "Feed", "request": { "method": "GET", "header": [ { "key": "Accept", "value": "application/json" } ], "url": "{{base_url}}/feed" } }
+      ]
+    },
+    {
+      "name": "Search",
+      "item": [
+        { "name": "Search", "request": { "method": "GET", "header": [ { "key": "Accept", "value": "application/json" } ], "url": { "raw": "{{base_url}}/search?q=laravel", "host": [ "{{base_url}}" ], "path": [ "search" ], "query": [ { "key": "q", "value": "laravel" } ] } } }
+      ]
+    },
+    {
+      "name": "Notifications",
+      "item": [
+        { "name": "List", "request": { "method": "GET", "header": [ { "key": "Accept", "value": "application/json" } ], "url": "{{base_url}}/notifications" } },
+        { "name": "Mark One Read", "request": { "method": "PATCH", "header": [ { "key": "Accept", "value": "application/json" } ], "url": "{{base_url}}/notifications/{{notification_id}}/read" } },
+        { "name": "Mark All Read", "request": { "method": "PATCH", "header": [ { "key": "Accept", "value": "application/json" } ], "url": "{{base_url}}/notifications/read-all" } }
+      ]
+    },
+    {
+      "name": "Admin",
+      "item": [
+        { "name": "Dashboard", "request": { "method": "GET", "header": [ { "key": "Accept", "value": "application/json" } ], "url": "{{base_url}}/admin/dashboard" } },
+        { "name": "Delete User", "request": { "method": "DELETE", "header": [ { "key": "Accept", "value": "application/json" } ], "url": "{{base_url}}/users/3" } }
+      ]
+    }
+  ]
+}
